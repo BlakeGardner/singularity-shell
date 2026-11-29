@@ -372,10 +372,12 @@ public class SingularityApp : Singularity.ShellApplication, Singularity.Shell.Sh
         Gdk.Display.get_default().get_monitors().items_changed.connect(() => {
             Idle.add(() => {
                 sync_workspace_switch_feedbacks();
+                sync_x11_primary_output();
                 return Source.REMOVE;
             });
         });
         setup_shell_monitor_listener();
+        sync_x11_primary_output();
         setup_secondary_surfaces();
         setup_entrance();
 
@@ -888,6 +890,7 @@ public class SingularityApp : Singularity.ShellApplication, Singularity.Shell.Sh
     private void setup_shell_monitor_listener() {
         settings.changed.connect((key) => {
             if (key != "shell-monitor" && key != "dock-multi-monitor" && key != "panel-multi-monitor") return;
+            if (key == "shell-monitor") sync_x11_primary_output();
             if (_shell_monitor_update_pending) return;
             _shell_monitor_update_pending = true;
             GLib.Idle.add(() => {
@@ -896,6 +899,13 @@ public class SingularityApp : Singularity.ShellApplication, Singularity.Shell.Sh
                 return GLib.Source.REMOVE;
             });
         });
+    }
+
+    // X11 apps (Steam and Proton games, Wine) open on the X11 primary output,
+    // so point it at the display the panel is on.
+    private void sync_x11_primary_output() {
+        var monitor = Singularity.Panel.find_primary_monitor();
+        Singularity.XwaylandPrimaryOutput.apply(monitor != null ? monitor.get_connector() : null);
     }
 
     private bool _recreating = false;

@@ -477,6 +477,7 @@ singularity_core_sources = files(
     'src/core/wayland_gamma_backend.vala',
     'src/core/shortcut_manager.vala',
     'src/core/xsettings_daemon.vala',
+    'src/core/xwayland_primary_output.vala',
     'src/core/process_terminator.vala',
     'src/core/app_pause.vala',
     'src/core/settings_index_service.vala',
@@ -982,6 +983,13 @@ xsettings_daemon_test = executable('xsettings-daemon-test',
 fake_xsettingsd = executable('fake-xsettingsd', 'tests/fake_xsettingsd.c')
 test('xsettings-daemon', xsettings_daemon_test, timeout: 60,
   env: ['FAKE_XSETTINGSD=' + fake_xsettingsd.full_path()], depends: [fake_xsettingsd])
+
+xwayland_primary_output_test = executable('xwayland-primary-output-test',
+  sources: ['src/core/xwayland_primary_output.vala', 'tests/xwayland_primary_output_test.vala'],
+  dependencies: [dependency('gio-2.0')],
+  vala_args: ['--pkg', 'posix'],
+)
+test('xwayland-primary-output', xwayland_primary_output_test)
 
 process_terminator_test = executable('process-terminator-test',
   sources: ['src/core/process_terminator.vala', 'tests/process_terminator_test.vala'],
