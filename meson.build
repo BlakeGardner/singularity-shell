@@ -890,6 +890,13 @@ test('ime-grab', ime_grab_test)
 
 install_data('data/markup/dev.sinty.markup.desktop',
   install_dir: get_option('datadir') / 'applications')
+executable('singularity-x11-primary',
+  sources: ['src/tools/x11-primary/main.c'],
+  dependencies: [dependency('xcb'), dependency('xcb-randr')],
+  install: true,
+  install_dir: get_option('libexecdir'),
+)
+
 executable('singularity-keyboard-reset',
   sources: ['src/tools/keyboard-reset/main.vala'],
   dependencies: dependencies,

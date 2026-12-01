@@ -7,10 +7,15 @@ namespace Singularity {
      * ask the X server which output is primary and place themselves there.
      * With no primary set they fall back to the first output, whichever
      * display the user picked as shell monitor.
+     *
+     * The primary is set by the singularity-x11-primary helper, not xrandr:
+     * xrandr re-applies the whole layout along with it, which XWayland
+     * refuses whenever an output sits at a negative position.
      */
     public class XwaylandPrimaryOutput : Object {
         public const string MARKER_START = "# BEGIN SINGULARITY PRIMARY OUTPUT";
         public const string MARKER_END = "# END SINGULARITY PRIMARY OUTPUT";
+        public const string HELPER_NAME = "singularity-x11-primary";
 
         /** Connector names are written into a shell script, so keep them plain. */
         public static bool is_valid_connector(string? connector) {
@@ -28,7 +33,7 @@ namespace Singularity {
          * connector, or removed when the connector is not usable. Everything
          * outside the block is kept as it is.
          */
-        public static string rewrite_xinitrc(string existing, string? connector) {
+        public static string rewrite_xinitrc(string existing, string? connector, string helper) {
             string body = "";
             bool skip = false;
             if (existing != "") {
@@ -49,8 +54,8 @@ namespace Singularity {
             if (!is_valid_connector(connector)) return body;
             if (body.strip() == "") body = "#!/bin/sh\n";
             body += MARKER_START + "\n";
-            body += "command -v xrandr >/dev/null 2>&1 && xrandr --output %s --primary >/dev/null 2>&1\n"
-                .printf(connector);
+            string quoted = GLib.Shell.quote(helper);
+            body += "[ -x %s ] && %s %s >/dev/null 2>&1\n".printf(quoted, quoted, connector);
             body += MARKER_END + "\n";
             return body;
         }
@@ -58,28 +63,29 @@ namespace Singularity {
         /**
          * Writes the block into labwc's xinitrc, which runs on every XWayland
          * start, and sets the primary on the running X server if there is one.
+         * The helper is looked up in libexec_dir.
          */
-        public static void apply(string? connector) {
-            write_xinitrc(connector);
+        public static void apply(string? connector, string libexec_dir) {
+            string helper = GLib.Path.build_filename(libexec_dir, HELPER_NAME);
+            write_xinitrc(connector, helper);
             if (!is_valid_connector(connector)) return;
             if (GLib.Environment.get_variable("DISPLAY") == null) return;
             try {
                 new GLib.Subprocess(GLib.SubprocessFlags.STDOUT_SILENCE
-                    | GLib.SubprocessFlags.STDERR_SILENCE,
-                    "xrandr", "--output", connector, "--primary");
+                    | GLib.SubprocessFlags.STDERR_SILENCE, helper, connector);
             } catch (GLib.Error e) {
-                debug("x11 primary output: xrandr failed: %s", e.message);
+                debug("x11 primary output: %s failed: %s", HELPER_NAME, e.message);
             }
         }
 
-        private static void write_xinitrc(string? connector) {
+        private static void write_xinitrc(string? connector, string helper) {
             try {
                 string dir = GLib.Path.build_filename(GLib.Environment.get_user_config_dir(), "labwc");
                 string path = GLib.Path.build_filename(dir, "xinitrc");
                 string existing = "";
                 if (GLib.FileUtils.test(path, FileTest.EXISTS))
                     GLib.FileUtils.get_contents(path, out existing);
-                string updated = rewrite_xinitrc(existing, connector);
+                string updated = rewrite_xinitrc(existing, connector, helper);
                 if (updated == existing) return;
                 GLib.DirUtils.create_with_parents(dir, 0700);
                 GLib.FileUtils.set_contents(path, updated);

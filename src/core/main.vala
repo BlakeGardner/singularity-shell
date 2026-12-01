@@ -905,7 +905,8 @@ public class SingularityApp : Singularity.ShellApplication, Singularity.Shell.Sh
     // so point it at the display the panel is on.
     private void sync_x11_primary_output() {
         var monitor = Singularity.Panel.find_primary_monitor();
-        Singularity.XwaylandPrimaryOutput.apply(monitor != null ? monitor.get_connector() : null);
+        Singularity.XwaylandPrimaryOutput.apply(monitor != null ? monitor.get_connector() : null,
+            Singularity.Dictation.LIBEXECDIR);
     }
 
     private bool _recreating = false;
